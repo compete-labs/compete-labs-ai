@@ -13,8 +13,10 @@ class RecomendationTeamControllers:
         skill = ",".join(
             [i["skill_name"] for i in current_user["data"]["user"]["skills"]]
         )
-        pertanyaan = "team mana yang sesuai dengan konteks berikut : {}".format(
-            f"yang membutuhkan skill : {skill}, dengan background : {current_user['data']['user']['skill_description']}"
+        pertanyaan = (
+            f"Skill yang saya kuasai : {skill}. "
+            f"Background saya : {current_user['data']['user']['skill_description']['description']}. "
+            "Team mana yang paling cocok untuk saya join?"
         )
         user_id = current_user["data"]["user"]["id"]
         hasil = await RecomendationTeam.recomendation_team(pertanyaan)

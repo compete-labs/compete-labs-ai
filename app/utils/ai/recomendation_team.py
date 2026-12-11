@@ -18,6 +18,7 @@ class RecomendationTeam:
                     """
                     SELECT content
                     FROM recomendation_team
+                    WHERE deleted_at IS NULL
                     ORDER BY embedding <=> %s::vector
                     LIMIT %s;
                     """,
@@ -37,27 +38,29 @@ class RecomendationTeam:
     async def recomendation_team(question: str):
         context = await RecomendationTeam.query_rag(question)
 
-        prompt = """
-Jawab pertanyaan berdasarkan konteks berikut.
+        prompt = f"""
+Kamu adalah asisten rekomendasi team.
 
-Kamu Di Tugaskan untuk memberikan list rekomendasi team terbaik berdasarkan konteks.
+Konteks berisi daftar team yang sedang mencari anggota, dengan format:
+"team dengan team_id : <team_id> membutuhkan seseorang dengan skill : <skill yang dibutuhkan team>, dengan deskripsi : <deskripsi kebutuhan team>"
 
-Aturan:
-- Kembalikan dalam bentuk tipe data array yang di dalamnya ada key dan value yang valid, untuk keynya hanya ada team_id
-- Output Jangan di bungkus pakai apapun itu, pastikan outputnya bersih
-- Berikut contoh output data yang tepat : [{'team_id':'01M5Y32MGGJYQ56XP29D7QRW7N'}].
-- Setiap team_id harus berupa string.
-- Jangan menambahkan spasi di awal atau akhir team_id.
-- Jangan menambahkan penjelasan di luar array.
-- Jika tidak ditemukan, kembalikan [].
-- Jika dia bertanya untuk spesifik team butuh orang seperti apa, kembalikan []
+Data user berisi skill dan background yang dimiliki USER.
+
+Tugasmu: rekomendasikan team yang KEBUTUHAN-nya (skill yang diminta team dan deskripsinya) paling sesuai dengan skill dan background user.
+
+Aturan output:
+- Kembalikan HANYA array Python, contoh: [{{'team_id': '01M5Y32MGGJYQ56XP29D7QRW7N'}}]
+- Key hanya team_id, value string tanpa spasi di awal atau akhir.
+- Boleh lebih dari satu team jika lebih dari satu yang cocok.
+- Jika tidak ada team di konteks yang cocok dengan user, kembalikan [].
+- Jangan menambahkan penjelasan, markdown, code fence, atau teks lain di luar array.
 
 Konteks:
 {context}
 
-Pertanyaan:
+Data user:
 {question}
-""".replace("{context}", context).replace("{question}", question)
+"""
 
         model_id = await ModelBalancer.find_first_healthy_model()
 
@@ -71,7 +74,7 @@ Pertanyaan:
             ],
             "stream": False,
             "max_tokens": 1024,
-            "temperature": 0.7,
+            "temperature": 0.2,
         }
 
         response = requests.post(
@@ -88,4 +91,6 @@ Pertanyaan:
 
         result = response.json()
 
-        return result["choices"][0]["message"]["content"]
+        content = result["choices"][0]["message"]["content"].strip()
+
+        return content
